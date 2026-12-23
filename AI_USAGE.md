@@ -1,0 +1,17 @@
+# AI usage log
+
+The contest allows any AI tools as long as I explain where and why. This file records it.
+
+| Area | What AI did | Why | What I verified myself |
+| --- | --- | --- | --- |
+| Architecture | Discussed queue options (Postgres SKIP LOCKED vs Redis Streams) and the lock ordering | Faster exploration of trade-offs | Chose the transactional outbox; checked lock order across dispatch, accept, timeout, cancel and webhook |
+| Code scaffolding | Generated modules, SQL and controllers from my design | Speed | Read every conditional UPDATE and constraint; ran the race tests |
+| Tests | Drafted race tests and the load simulator | Coverage of concurrency cases | Ran them repeatedly; the simulator found a real bug (below) |
+| Webhook | Wrote the HMAC check | Boilerplate | Checked a test vector computed independently with Python's `hmac` |
+| Docs | Drafted README sections | Speed | Edited for accuracy against the code and measured results |
+
+## Bug found during testing
+
+The saturated-capacity simulation showed 22 rider slots unused while orders waited. Dispatch fetched only the 25 nearest riders at each radius; when those were all full, riders further out were never reached. Fix: fetch up to 300 riders in range, then filter for free capacity in one SQL query before offering. Regression test: `DispatchConcurrencyIT.ridersBeyondTheNearestFullOnesAreReached`.
+
+The same run showed orders left waiting by one load test competing for riders in the next. Fix: a freed rider wakes only waiting orders near that rider, and orders with no rider for 10 minutes are cancelled with reason `NO_RIDER_AVAILABLE`.

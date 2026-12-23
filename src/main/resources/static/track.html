@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomato Live · tracking</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #1d1d1f; }
+  header { padding: 12px 16px; display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; border-bottom: 1px solid #ddd; }
+  #status { font-weight: 600; } #eta { color: #555; }
+  #map { height: calc(100vh - 160px); }
+  #log { height: 110px; overflow: auto; font: 12px monospace; padding: 6px 16px; background: #fafafa; border-top: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<header>
+  <strong>Order <span id="oid"></span></strong>
+  <span id="status">connecting…</span>
+  <span id="eta"></span>
+</header>
+<div id="map"></div>
+<div id="log"></div>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // Usage: /track.html?order=<order id>&token=<customer jwt>
+  const q = new URLSearchParams(location.search);
+  const order = q.get('order'), token = q.get('token');
+  document.getElementById('oid').textContent = order || '(missing ?order=)';
+  const map = L.map('map').setView([28.4595, 77.0266], 13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  let rider, trail = L.polyline([], { color: '#e23744' }).addTo(map);
+  const log = m => { const d = document.getElementById('log'); d.textContent = new Date().toLocaleTimeString() + '  ' + m + '\n' + d.textContent; };
+  const setEta = s => document.getElementById('eta').textContent = s == null ? '' : 'ETA ' + Math.max(1, Math.round(s / 60)) + ' min';
+  const moveRider = (lat, lng) => {
+    if (!rider) rider = L.circleMarker([lat, lng], { radius: 8, color: '#e23744', fillOpacity: 0.9 }).addTo(map).bindTooltip('Rider');
+    rider.setLatLng([lat, lng]); trail.addLatLng([lat, lng]);
+  };
+  if (order && token) {
+    const es = new EventSource(`/api/orders/${order}/track?token=${encodeURIComponent(token)}`);
+    es.addEventListener('snapshot', e => {
+      const d = JSON.parse(e.data);
+      document.getElementById('status').textContent = d.status;
+      L.marker([d.restaurant_location.lat, d.restaurant_location.lng]).addTo(map).bindTooltip('Restaurant');
+      L.marker([d.delivery_location.lat, d.delivery_location.lng]).addTo(map).bindTooltip('You');
+      map.fitBounds([[d.restaurant_location.lat, d.restaurant_location.lng], [d.delivery_location.lat, d.delivery_location.lng]], { padding: [60, 60] });
+      if (d.rider_location) moveRider(d.rider_location.lat, d.rider_location.lng);
+      setEta(d.eta_seconds); log('snapshot ' + d.status);
+    });
+    es.addEventListener('status', e => { const d = JSON.parse(e.data); document.getElementById('status').textContent = d.status; log('status ' + d.status); });
+    es.addEventListener('assigned', e => log('rider assigned ' + JSON.parse(e.data).rider_id));
+    es.addEventListener('location', e => { const d = JSON.parse(e.data); moveRider(d.lat, d.lng); });
+    es.addEventListener('eta', e => { const d = JSON.parse(e.data); setEta(d.eta_seconds); log(`eta ${d.eta_seconds}s (${d.phase})`); });
+    es.onerror = () => log('stream closed or reconnecting');
+  }
+</script>
+</body>
+</html>

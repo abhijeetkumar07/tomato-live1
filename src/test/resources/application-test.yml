@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: ${TEST_DATASOURCE_URL:jdbc:postgresql://localhost:5432/tomato_test}
+    username: ${TEST_DATASOURCE_USERNAME:postgres}
+    password: ${TEST_DATASOURCE_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 40
+  data:
+    redis:
+      url: ${TEST_REDIS_URL:redis://localhost:6379/1}
+
+app:
+  eval:
+    hooks-enabled: true
+  dispatch:
+    worker-enabled: false
+  ratelimit:
+    enabled: false

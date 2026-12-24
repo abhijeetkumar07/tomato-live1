@@ -1,10 +1,11 @@
 # --- build ---
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
+ENV MAVEN_OPTS="-Djava.net.preferIPv4Stack=true -Daether.connector.http.retryHandler.count=5"
 COPY pom.xml .
-RUN mvn -q -B dependency:go-offline
+RUN mvn -q -B -Dmaven.artifact.threads=2 dependency:go-offline
 COPY src ./src
-RUN mvn -q -B package -DskipTests
+RUN mvn -B -Djava.net.preferIPv4Stack=true -Daether.connector.requestTimeout=60000 -Daether.connector.connectTimeout=15000 -Dmaven.artifact.threads=2 package -DskipTests
 
 # --- run ---
 FROM eclipse-temurin:21-jre

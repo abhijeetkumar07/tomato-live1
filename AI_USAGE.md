@@ -9,6 +9,7 @@ The contest allows any AI tools as long as I explain where and why. This file re
 | Tests | Drafted race tests and the load simulator | Coverage of concurrency cases | Ran them repeatedly; the simulator found a real bug (below) |
 | Webhook | Wrote the HMAC check | Boilerplate | Checked a test vector computed independently with Python's `hmac` |
 | Docs | Drafted README sections | Speed | Edited for accuracy against the code and measured results |
+| Dockerfile | Added Maven IPv4 preference, retry count, and HTTP timeouts | `docker build` hit dropped Maven Central transfers and stalled without explicit timeouts | Verified `docker build -t tomato-live .` builds the image cleanly |
 
 ## Bug found during testing
 

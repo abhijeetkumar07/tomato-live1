@@ -1,0 +1,6 @@
+backend/target
+.git
+docs
+scripts/__pycache__
+*.log
+.env

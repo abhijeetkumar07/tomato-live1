@@ -2,11 +2,101 @@
 
 Spring Boot 3 (Java 21) backend for a food delivery city doing 50,000 orders a day: order API with a strict state machine, signed payment webhook, high-frequency rider location ingestion, a queue-driven dispatch worker that never double-assigns, live tracking over Server-Sent Events with an updating ETA, and an AI support endpoint that answers only from real order data.
 
+- **Live app:** `<LIVE_URL>` (replace with your Railway domain)
 - **GitHub repository:** https://github.com/abhijeetkumar07/tomato-live
-- **Live API docs:** `/docs` (Swagger UI), OpenAPI JSON at `/v3/api-docs`
+- **Architecture, data model and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
+- **Live API docs:** `<LIVE_URL>/docs` (Swagger UI), OpenAPI JSON at `/v3/api-docs`
+- **Dispatch console (frontend):** `/` — demo city, customer ordering and live tracking, restaurant, rider and ops views
 - **Live tracking demo page:** `/track.html?order=<order id>&token=<customer jwt>`
-- **Tests:** 42 unit, integration and race tests (`./mvnw test`)
+- **Tests:** 42 unit, integration and race tests (`cd backend && ./mvnw test`)
 - **Load result:** 100 riders, 300 orders in 2 minutes, zero double assignment, zero capacity breaches (details below)
+
+## Feature status
+
+Every mandatory item works on the live link. Evidence is the test or script that proves it.
+
+| Item | Status | Where | Evidence |
+| --- | --- | --- | --- |
+| M1 Auth and roles (customer, restaurant, rider, admin JWT), validation, one error format | Done | `auth/`, `common/` | `OrderFlowIT.errorsUseOneFormat`, smoke test 401/403/400 checks |
+| M2 State machine with cancellation rules, idempotent order creation | Done | `orders/` | `OrderStateMachineTest`, `OrderFlowIT.concurrentCreatesWithSameKeyMakeOneOrder` |
+| M3 Rider locations in Redis GEO, offline after 60 s | Done | `riders/` | `DispatchConcurrencyIT.offlineRidersAreNotOffered` |
+| M4 Dispatch: nearest rider in radius, 30 s accept window, no double assignment, capacity respected | Done | `dispatch/` | `DispatchConcurrencyIT` (8 race tests), simulator: 0 violations |
+| M5 Live tracking over SSE with updating ETA | Done | `tracking/` | smoke test SSE checks, console tracking |
+| M6 Signed payment webhook, idempotent, accept only after payment | Done | `payments/` | `WebhookVerifierTest`, `OrderFlowIT.stateMachineAndPaymentGate` |
+| M7 AI support from real data via tool calls, delay classification for ops | Done | `support/` | `SupportGuardTest`, `DelayClassifierTest`, `OrderFlowIT.supportNeverInventsStatus` |
+| G1 Integration tests for dispatch races | Done | `backend/src/test` | `DispatchConcurrencyIT` |
+| G2 Simulator: 200 orders, 100 moving riders | Done | `scripts/simulate.py` | `--riders 100 --orders 200` (default 300) |
+| Bonus: batching 2 orders on one route | Done | `DispatchService.batchCandidates` | `batched: true` on order and offer |
+| Bonus: surge-aware assignment | Done | `DispatchService.surgeRatio` | `GET /api/admin/surge` |
+| Bonus: rate limiting | Done | `ratelimit/` | 429 `RATE_LIMITED` with `Retry-After` |
+| Frontend (optional) | Done | `frontend/` | console at `/` |
+
+## Test logins
+
+No accounts need to be created by hand.
+
+| Role | How to log in |
+| --- | --- |
+| Customer, restaurant, rider | `POST /api/eval/actors` returns ready-made JWTs for each actor (send as `Authorization: Bearer <token>`). In the console, click **Create demo city**. |
+| Admin (ops) | `POST /api/auth/login` with `{"email": "<ADMIN_EMAIL>", "password": "<ADMIN_PASSWORD>"}`. Judges' demo login on the live app: **email** `judge@tomato.live`, **password** `TomatoJudge-2026` |
+| Local runs | Admin `admin@tomato.live` / `admin12345` (development defaults) |
+
+```bash
+# Example: get tokens and place an order on the live app
+curl -s -X POST <LIVE_URL>/api/eval/actors -H 'Content-Type: application/json' \
+  -d '{"riders": 3, "restaurants": 1, "customers": 1, "near": {"lat": 28.4595, "lng": 77.0266}, "rider_capacity": 2}'
+```
+
+## AI usage log
+
+Any AI tools were allowed; where and why they were used is recorded in [AI_USAGE.md](AI_USAGE.md). Summary: design discussion, code scaffolding, test and simulator drafts, and docs were AI-assisted. Every conditional update, constraint and test result was checked by hand, and the load simulator caught a real dispatch bug that was then fixed with a regression test.
+
+## Project layout
+
+```text
+tomato-live/
+├── backend/                 Spring Boot 3 API (Java 21) — the deployable
+│   ├── pom.xml              also bundles ../frontend into the jar as static files
+│   └── src/
+│       ├── main/java/com/tomato/live/
+│       │   ├── auth/        JWT, roles, security
+│       │   ├── orders/      order API, state machine, idempotency
+│       │   ├── payments/    signed webhook
+│       │   ├── riders/      location ingestion, offers endpoints
+│       │   ├── dispatch/    job queue, worker, offer/accept/timeout, batching, surge
+│       │   ├── tracking/    SSE gateway, ETA
+│       │   ├── support/     AI support, delay classifier, grounding guard
+│       │   ├── admin/       ops stats and live invariant checks
+│       │   ├── eval/        POST /api/eval/actors test hook
+│       │   ├── ratelimit/   Redis rate limits
+│       │   └── common/      errors, transactions, geo helpers
+│       ├── main/resources/  application.yml, Flyway migrations
+│       └── test/            unit, integration and race tests
+├── frontend/                dispatch console (index.html) and tracking page (track.html)
+├── scripts/                 smoke_test.py, simulate.py (load test), init-test-db.sql
+├── docs/                    walkthrough script, submission checklist and form text, screenshots
+├── Dockerfile               builds backend + frontend into one image (context: repo root)
+├── docker-compose.yml       app + Postgres + Redis for local runs
+├── .env.example             every environment variable for Railway
+├── .github/workflows/ci.yml runs the test suite with Postgres and Redis
+├── ARCHITECTURE.md          diagrams, data model, concurrency model, trade-offs
+├── AI_USAGE.md              where and why AI tools were used
+└── CLAUDE.md                project rules for coding agents
+```
+
+## Frontend: dispatch console
+
+The brief makes a frontend optional, so the API stays the product. The console at `/` is a single static page (`frontend/index.html`, plain JavaScript and Leaflet, no build step; Maven bundles `frontend/` into the jar) that exercises the real API, for demos and the walkthrough.
+
+| Tab | What it shows |
+| --- | --- |
+| Setup | Creates a demo city through `POST /api/eval/actors`; simulates rider GPS and behaviour; a load burst places, pays and readies many orders in parallel |
+| Customer | Menu and cart, idempotent order placement, mock payment provider (the browser signs the webhook with HMAC-SHA256), live tracking on the map over SSE with the updating ETA, support chat with the answer's source and database facts |
+| Restaurant | Incoming orders with Accept, Mark ready and Cancel; rejected moves show the API's error code |
+| Rider | Offers with the 30 s countdown, Accept and Decline, current deliveries, and a switch that stops pings to show the 60 s offline rule |
+| Ops | Admin login, dispatch KPIs and assignment latency, the six safety invariants as live SQL checks, late and at-risk orders with classified reasons |
+
+The console needs `EVAL_HOOKS_ENABLED=true` to create demo actors. The webhook secret field defaults to the test secret from the brief.
 
 ## Architecture
 
@@ -40,7 +130,9 @@ flowchart TB
 | Eval | `eval` | `POST /api/eval/actors` test hook (only with `EVAL_HOOKS_ENABLED=true`) |
 | Admin | `admin` | Dispatch stats and live invariant checks, surge view |
 
-## Run it
+## Setup and run
+
+Every environment variable is listed with a safe example in [.env.example](.env.example) and explained in the Railway table below.
 
 Local, with Docker:
 
@@ -51,11 +143,12 @@ python3 scripts/smoke_test.py --base-url http://localhost:8080      # 49 contrac
 python3 scripts/simulate.py  --base-url http://localhost:8080      # 100 riders, 300 orders, 2 minutes
 ```
 
-Without Docker for the app: start Postgres 16 (database `tomato`, plus `tomato_test` for tests) and Redis 7, then `./mvnw spring-boot:run` with `EVAL_HOOKS_ENABLED=true`.
+Without Docker for the app: start Postgres 16 (database `tomato`, plus `tomato_test` for tests) and Redis 7, then `cd backend && ./mvnw spring-boot:run` with `EVAL_HOOKS_ENABLED=true`. Open http://localhost:8080 for the console.
 
 Tests (need Postgres and Redis running, for example `docker compose up -d db redis`):
 
 ```bash
+cd backend
 ./mvnw test
 ```
 
@@ -195,7 +288,7 @@ Road distance is straight-line distance × 1.3. Speed is an exponentially weight
 | `scripts/simulate.py`: 100 riders (capacity 2), 300 orders over 120 s, 3 concurrent accept calls per offer, full delivery | 300/300 assigned and delivered, 900 accept calls, **0 double assignments, 0 capacity breaches**, READY → assigned p50 0.70 s, p95 1.87 s, first offer p50 64 ms |
 | Same, riders never deliver (capacity saturates), 5 concurrent accepts, 30% of offers ignored | Exactly 200/200 slots filled, 1,000 accept calls, all invariants 0 |
 | `scripts/smoke_test.py` | 49/49 contract checks pass |
-| `./mvnw test` | 42 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, 60 orders across 20 riders, `TrackingHub` concurrency, and `DelayClassifier` checks |
+| `cd backend && ./mvnw test` | 42 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, 60 orders across 20 riders, `TrackingHub` concurrency, and `DelayClassifier` checks |
 
 ## Known limits and next steps
 

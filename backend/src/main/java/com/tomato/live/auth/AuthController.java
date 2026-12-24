@@ -61,6 +61,12 @@ public class AuthController {
 
     @EventListener(ApplicationReadyEvent.class)
     public void seedAdmin() {
+        if (props.jwt().secret().startsWith("dev-only")) {
+            log.warn("JWT_SECRET is not set: using the public development secret. Set JWT_SECRET in production.");
+        }
+        if ("admin12345".equals(props.admin().password())) {
+            log.warn("ADMIN_PASSWORD is not set: using the development default. Set ADMIN_PASSWORD in production.");
+        }
         String email = props.admin().email().trim().toLowerCase();
         int n = db.sql("INSERT INTO admins(id, email, password_hash) VALUES (:id, :e, :h) ON CONFLICT (email) DO NOTHING")
                 .param("id", UUID.randomUUID()).param("e", email).param("h", encoder.encode(props.admin().password()))

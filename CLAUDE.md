@@ -3,9 +3,13 @@
 Backend for food order dispatch and live rider tracking (India AI Open Round 2, Backend, Build level).
 Automated tests hit the live API. Route names, JSON field names and the test hooks are FIXED: never rename them.
 
+## Layout
+- `backend/` Spring Boot API (the deployable); `frontend/` static console bundled into the jar by Maven; `scripts/` smoke and load tests; `docs/` walkthrough material
+- The Dockerfile at the repo root builds everything; keep the build context at the root
+
 ## Stack
 - Java 21, Spring Boot 3.4, Maven, virtual threads
-- PostgreSQL 16 + Flyway (`src/main/resources/db/migration`), Spring `JdbcClient` (no JPA)
+- PostgreSQL 16 + Flyway (`backend/src/main/resources/db/migration`), Spring `JdbcClient` (no JPA)
 - Redis 7 (GEO, pub/sub, rate limits)
 - springdoc: Swagger UI at `/docs`
 - Stateless JWT (HS256)
@@ -26,6 +30,6 @@ Automated tests hit the live API. Route names, JSON field names and the test hoo
 - `POST /api/support/ask`
 
 ## Checks before every commit
-- `./mvnw test` green (needs `docker compose up -d db redis`)
+- `cd backend && ./mvnw test` green (needs `docker compose up -d db redis`)
 - `python3 scripts/smoke_test.py` passes against a running app
 - Add a line to `AI_USAGE.md` for AI-assisted changes

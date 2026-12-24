@@ -6,3 +6,4 @@ target/
 *.log
 __pycache__/
 .DS_Store
+dump.rdb

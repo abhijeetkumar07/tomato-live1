@@ -2,9 +2,10 @@
 
 Spring Boot 3 (Java 21) backend for a food delivery city doing 50,000 orders a day: order API with a strict state machine, signed payment webhook, high-frequency rider location ingestion, a queue-driven dispatch worker that never double-assigns, live tracking over Server-Sent Events with an updating ETA, and an AI support endpoint that answers only from real order data.
 
+- **GitHub repository:** https://github.com/abhijeetkumar07/tomato-live
 - **Live API docs:** `/docs` (Swagger UI), OpenAPI JSON at `/v3/api-docs`
 - **Live tracking demo page:** `/track.html?order=<order id>&token=<customer jwt>`
-- **Tests:** 38 unit, integration and race tests (`./mvnw test`)
+- **Tests:** 42 unit, integration and race tests (`./mvnw test`)
 - **Load result:** 100 riders, 300 orders in 2 minutes, zero double assignment, zero capacity breaches (details below)
 
 ## Architecture
@@ -194,7 +195,7 @@ Road distance is straight-line distance × 1.3. Speed is an exponentially weight
 | `scripts/simulate.py`: 100 riders (capacity 2), 300 orders over 120 s, 3 concurrent accept calls per offer, full delivery | 300/300 assigned and delivered, 900 accept calls, **0 double assignments, 0 capacity breaches**, READY → assigned p50 0.70 s, p95 1.87 s, first offer p50 64 ms |
 | Same, riders never deliver (capacity saturates), 5 concurrent accepts, 30% of offers ignored | Exactly 200/200 slots filled, 1,000 accept calls, all invariants 0 |
 | `scripts/smoke_test.py` | 49/49 contract checks pass |
-| `./mvnw test` | 38 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, and 60 orders across 20 riders |
+| `./mvnw test` | 42 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, 60 orders across 20 riders, `TrackingHub` concurrency, and `DelayClassifier` checks |
 
 ## Known limits and next steps
 

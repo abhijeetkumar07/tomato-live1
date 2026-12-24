@@ -11,6 +11,7 @@ The contest allows any AI tools as long as I explain where and why. This file re
 | Docs | Drafted README sections | Speed | Edited for accuracy against the code and measured results |
 | Dockerfile | Added Maven IPv4 preference, retry count, and HTTP timeouts | `docker build` hit dropped Maven Central transfers and stalled without explicit timeouts | Verified `docker build -t tomato-live .` builds the image cleanly |
 | Bug fixes & tests | Fixed `TrackingHub` concurrent unregister race, `JobWorker` batch timeout ordering, `DelayClassifier` late-ready fallback, `OrderService` offer visibility/bounds, `GeminiClient` null error message, and `track.html` referrer/close behavior; added unit tests | Hardened concurrency, security, and support accuracy | Verified all JUnit and smoke tests pass |
+| README update | Added public GitHub repo link and updated verified test count (`42`) | Keep docs aligned with the added unit tests | Verified test count matches `mvn -B -o test` output (`42` tests) |
 
 ## Bug found during testing
 

@@ -53,7 +53,11 @@ public class TrackingHub implements MessageListener {
     }
 
     public void register(UUID orderId, SseEmitter emitter) {
-        subscribers.computeIfAbsent(orderId, k -> new CopyOnWriteArraySet<>()).add(emitter);
+        subscribers.compute(orderId, (k, set) -> {
+            Set<SseEmitter> s = set != null ? set : new CopyOnWriteArraySet<>();
+            s.add(emitter);
+            return s;
+        });
         Runnable remove = () -> unregister(orderId, emitter);
         emitter.onCompletion(remove);
         emitter.onTimeout(remove);
@@ -61,14 +65,14 @@ public class TrackingHub implements MessageListener {
     }
 
     private void unregister(UUID orderId, SseEmitter emitter) {
-        Set<SseEmitter> set = subscribers.get(orderId);
-        if (set != null) {
+        subscribers.computeIfPresent(orderId, (k, set) -> {
             set.remove(emitter);
             if (set.isEmpty()) {
-                subscribers.remove(orderId, set);
                 sequence.remove(orderId);
+                return null;
             }
-        }
+            return set;
+        });
     }
 
     public int connections() {

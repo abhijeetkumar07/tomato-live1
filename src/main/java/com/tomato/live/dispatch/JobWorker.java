@@ -79,12 +79,16 @@ public class JobWorker {
         if (claimed.isEmpty()) return 0;
 
         // Offer timeouts first, so freed riders are visible to the dispatches in the same batch.
-        claimed = new ArrayList<>(claimed);
-        claimed.sort((a, b) -> Boolean.compare(!JobQueue.OFFER_TIMEOUT.equals(a.type()), !JobQueue.OFFER_TIMEOUT.equals(b.type())));
-        List<Callable<Void>> tasks = new ArrayList<>();
-        for (Job j : claimed) tasks.add(() -> { run(j); return null; });
+        List<Callable<Void>> timeouts = new ArrayList<>();
+        List<Callable<Void>> others = new ArrayList<>();
+        for (Job j : claimed) {
+            Callable<Void> task = () -> { run(j); return null; };
+            if (JobQueue.OFFER_TIMEOUT.equals(j.type())) timeouts.add(task);
+            else others.add(task);
+        }
         try {
-            pool.invokeAll(tasks);
+            if (!timeouts.isEmpty()) pool.invokeAll(timeouts);
+            if (!others.isEmpty()) pool.invokeAll(others);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

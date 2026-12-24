@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
 <title>Tomato Live · tracking</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
 <style>
@@ -37,7 +38,8 @@
     rider.setLatLng([lat, lng]); trail.addLatLng([lat, lng]);
   };
   if (order && token) {
-    const es = new EventSource(`/api/orders/${order}/track?token=${encodeURIComponent(token)}`);
+    const es = new EventSource(`/api/orders/${encodeURIComponent(order)}/track?token=${encodeURIComponent(token)}`);
+    const terminal = s => s === 'DELIVERED' || s === 'CANCELLED';
     es.addEventListener('snapshot', e => {
       const d = JSON.parse(e.data);
       document.getElementById('status').textContent = d.status;
@@ -46,8 +48,9 @@
       map.fitBounds([[d.restaurant_location.lat, d.restaurant_location.lng], [d.delivery_location.lat, d.delivery_location.lng]], { padding: [60, 60] });
       if (d.rider_location) moveRider(d.rider_location.lat, d.rider_location.lng);
       setEta(d.eta_seconds); log('snapshot ' + d.status);
+      if (terminal(d.status)) es.close();
     });
-    es.addEventListener('status', e => { const d = JSON.parse(e.data); document.getElementById('status').textContent = d.status; log('status ' + d.status); });
+    es.addEventListener('status', e => { const d = JSON.parse(e.data); document.getElementById('status').textContent = d.status; log('status ' + d.status); if (terminal(d.status)) es.close(); });
     es.addEventListener('assigned', e => log('rider assigned ' + JSON.parse(e.data).rider_id));
     es.addEventListener('location', e => { const d = JSON.parse(e.data); moveRider(d.lat, d.lng); });
     es.addEventListener('eta', e => { const d = JSON.parse(e.data); setEta(d.eta_seconds); log(`eta ${d.eta_seconds}s (${d.phase})`); });

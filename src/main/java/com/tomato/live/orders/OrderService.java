@@ -151,11 +151,17 @@ public class OrderService {
             }
         } else if (req.total() != null) {
             total = req.total();
-            if (total.signum() < 0) errors.add(Map.of("field", "total", "message", "must be >= 0"));
         } else {
             errors.add(Map.of("field", "items", "message", "at least one item is required"));
         }
-        if (total.signum() == 0 && errors.isEmpty() && req.total() != null && req.total().signum() > 0) total = req.total();
+        if (req.total() != null && req.total().signum() < 0) {
+            errors.add(Map.of("field", "total", "message", "must be >= 0"));
+        } else if (total.signum() == 0 && errors.isEmpty() && req.total() != null && req.total().signum() > 0) {
+            total = req.total();
+        }
+        if (total.compareTo(new BigDecimal("9999999999.99")) > 0) {
+            errors.add(Map.of("field", "total", "message", "exceeds maximum supported order total"));
+        }
 
         double[] delivery = null;
         if (req.deliveryLocation() != null) {
@@ -211,7 +217,7 @@ public class OrderService {
     }
 
     private boolean riderHasOffer(UUID riderId, UUID orderId) {
-        return db.sql("SELECT EXISTS(SELECT 1 FROM offers WHERE order_id = :o AND rider_id = :r)")
+        return db.sql("SELECT EXISTS(SELECT 1 FROM offers WHERE order_id = :o AND rider_id = :r AND status = 'PENDING')")
                 .param("o", orderId).param("r", riderId).query(Boolean.class).single();
     }
 

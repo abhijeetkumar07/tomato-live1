@@ -96,7 +96,10 @@ public class DelayClassifier {
             reason = Reason.SLOW_IN_TRANSIT;
             why = "The rider is on the way but traffic or distance pushes arrival past the promised time.";
         } else if (late) {
-            reason = o.status() == OrderStatus.ACCEPTED ? Reason.KITCHEN_PREP_DELAY : Reason.NO_RIDER_AVAILABLE;
+            if (o.status() == OrderStatus.PLACED) reason = Reason.RESTAURANT_SLOW_TO_ACCEPT;
+            else if (o.status() == OrderStatus.ACCEPTED) reason = Reason.KITCHEN_PREP_DELAY;
+            else if (o.riderId() != null) reason = Reason.SLOW_IN_TRANSIT;
+            else reason = Reason.NO_RIDER_AVAILABLE;
             why = "The order is running behind the promised time.";
         } else {
             reason = Reason.ON_TIME;

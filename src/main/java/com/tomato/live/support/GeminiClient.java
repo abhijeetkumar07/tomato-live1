@@ -85,7 +85,8 @@ public class GeminiClient implements LlmClient {
                     ToolCall call = new ToolCall(name, args);
                     made.add(call);
                     Object out;
-                    try { out = executor.apply(call); } catch (Exception e) { out = java.util.Map.of("error", e.getMessage()); }
+                    try { out = executor.apply(call); }
+                    catch (Exception e) { out = java.util.Map.of("error", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()); }
                     ObjectNode toolMsg = messages.addObject();
                     toolMsg.put("role", "tool");
                     if (c.hasNonNull("id")) toolMsg.put("tool_call_id", c.get("id").asText());

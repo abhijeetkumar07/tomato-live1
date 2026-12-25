@@ -13,4 +13,4 @@ Next: a routing engine for ETA, sharding rider locations by city, and Kafka past
 ## Links
 
 - GitHub repository: https://github.com/abhijeetkumar07/tomato-live
-- Live link: `<LIVE_URL>` (Railway domain; the console opens at `/`, API docs at `/docs`)
+- Live link: https://tomato-live1.up.railway.app (Railway domain; the console opens at `/`, API docs at `/docs`)

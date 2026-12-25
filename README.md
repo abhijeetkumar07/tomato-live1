@@ -2,10 +2,10 @@
 
 Spring Boot 3 (Java 21) backend for a food delivery city doing 50,000 orders a day: order API with a strict state machine, signed payment webhook, high-frequency rider location ingestion, a queue-driven dispatch worker that never double-assigns, live tracking over Server-Sent Events with an updating ETA, and an AI support endpoint that answers only from real order data.
 
-- **Live app:** `<LIVE_URL>` (replace with your Railway domain)
+- **Live app:** https://tomato-live1.up.railway.app
 - **GitHub repository:** https://github.com/abhijeetkumar07/tomato-live
 - **Architecture, data model and trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
-- **Live API docs:** `<LIVE_URL>/docs` (Swagger UI), OpenAPI JSON at `/v3/api-docs`
+- **Live API docs:** https://tomato-live1.up.railway.app/docs (Swagger UI), OpenAPI JSON at `/v3/api-docs`
 - **Dispatch console (frontend):** `/` — demo city, customer ordering and live tracking, restaurant, rider and ops views
 - **Live tracking demo page:** `/track.html?order=<order id>&token=<customer jwt>`
 - **Tests:** 42 unit, integration and race tests (`cd backend && ./mvnw test`)
@@ -43,7 +43,7 @@ No accounts need to be created by hand.
 
 ```bash
 # Example: get tokens and place an order on the live app
-curl -s -X POST <LIVE_URL>/api/eval/actors -H 'Content-Type: application/json' \
+curl -s -X POST https://tomato-live1.up.railway.app/api/eval/actors -H 'Content-Type: application/json' \
   -d '{"riders": 3, "restaurants": 1, "customers": 1, "near": {"lat": 28.4595, "lng": 77.0266}, "rider_capacity": 2}'
 ```
 
@@ -281,14 +281,17 @@ Road distance is straight-line distance × 1.3. Speed is an exponentially weight
 - **Rate limiting:** per-actor fixed windows in Redis, shared across instances, with 429 `RATE_LIMITED` and `Retry-After`. Eval hooks and the webhook are exempt.
 - **No rider for 10 minutes:** the order is cancelled with reason `NO_RIDER_AVAILABLE`, the point where a real app refunds and notifies. A rider freeing a slot also wakes the oldest waiting orders near that rider.
 
-## Verified results (local run)
+## Verified results
 
-| Scenario | Result |
-| --- | --- |
-| `scripts/simulate.py`: 100 riders (capacity 2), 300 orders over 120 s, 3 concurrent accept calls per offer, full delivery | 300/300 assigned and delivered, 900 accept calls, **0 double assignments, 0 capacity breaches**, READY → assigned p50 0.70 s, p95 1.87 s, first offer p50 64 ms |
-| Same, riders never deliver (capacity saturates), 5 concurrent accepts, 30% of offers ignored | Exactly 200/200 slots filled, 1,000 accept calls, all invariants 0 |
-| `scripts/smoke_test.py` | 49/49 contract checks pass |
-| `cd backend && ./mvnw test` | 42 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, 60 orders across 20 riders, `TrackingHub` concurrency, and `DelayClassifier` checks |
+| Scenario | Environment | Result |
+| --- | --- | --- |
+| `scripts/smoke_test.py --base-url https://tomato-live1.up.railway.app` | **Live** (Railway) | **49/49 contract checks pass** (`0 failures`) |
+| `scripts/simulate.py`: 100 riders (capacity 2), 300 orders over 120 s, 3 concurrent accept calls per offer | **Live** (Railway) | 300/300 created & READY, 283 assigned, 276 delivered in 301.0 s (`PASS`), 849 × `200` + 27 × `409` accept calls, **0 double assignments, 0 capacity breaches, all 6 server invariants 0**, READY → assigned p50 19.14 s, p95 48.05 s, first offer p50 111.3 ms |
+| `scripts/simulate.py` (G2): 100 riders (capacity 2), 200 orders over 120 s, 3 concurrent accept calls per offer | **Live** (Railway) | 200/200 created, READY & assigned, 199 delivered in 301.4 s (`PASS`), 600 × `200` accept calls, **0 double assignments, 0 capacity breaches, all 6 server invariants 0**, READY → assigned p50 13.03 s, p95 29.15 s, first offer p50 111.2 ms |
+| `scripts/simulate.py`: 100 riders (capacity 2), 300 orders over 120 s, 3 concurrent accept calls per offer, full delivery | **Local** | 300/300 assigned and delivered, 900 accept calls, **0 double assignments, 0 capacity breaches**, READY → assigned p50 0.70 s, p95 1.87 s, first offer p50 64 ms |
+| Same, riders never deliver (capacity saturates), 5 concurrent accepts, 30% of offers ignored | **Local** | Exactly 200/200 slots filled, 1,000 accept calls, all invariants 0 |
+| `scripts/smoke_test.py` | **Local** | 49/49 contract checks pass |
+| `cd backend && ./mvnw test` | **Local** + CI | 42 tests pass, including 20-way parallel dispatch, 50 parallel accepts, timeout vs accept races, 60 orders across 20 riders, `TrackingHub` concurrency, and `DelayClassifier` checks |
 
 ## Known limits and next steps
 
